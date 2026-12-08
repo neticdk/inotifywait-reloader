@@ -1,0 +1,62 @@
+---
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "**.go"
+      - go.mod
+      - go.sum
+      - .golangci.yml
+      - .goreleaser.yaml
+      - .github/workflows/ci.yaml
+  push:
+    branches:
+      - main
+    paths:
+      - "**.go"
+      - go.mod
+      - go.sum
+      - .golangci.yml
+      - .goreleaser.yaml
+      - .github/workflows/ci.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  # Tests, golangci-lint, gosec, govulncheck, a Trivy scan of the Go modules
+  # and a check of the GoReleaser configuration. The repository is public, so
+  # the jobs run on GitHub-hosted runners and receive no organisation secrets.
+  go:
+    name: Go
+    uses: neticdk/shared-github-actions/.github/workflows/go-ci.yaml@ead543d81f2afee693de647a867f31664c3e1f26 # v1.4.0
+    permissions:
+      contents: read
+      # Requested by the optional coverage report job of the shared workflow.
+      actions: read
+      pull-requests: write
+    with:
+      run-release-test: true
+
+  # Builds the release archives and the image without publishing them, so that
+  # a broken release configuration shows before a tag.
+  snapshot:
+    name: Snapshot
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean

@@ -1,8 +1,28 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:best-practices",
-    ":disableRateLimiting",
-    ":disableDependencyDashboard"
+    "local>neticdk/renovate-config"
+  ],
+  "customManagers": [
+    {
+      "description": "Base image of the ko build in the GoReleaser configuration",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.goreleaser\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "base_image: (?<depName>[^:@\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Keep the go directive at the latest Go release, because it sets the Go version that builds the binary",
+      "matchDatasources": [
+        "golang-version"
+      ],
+      "rangeStrategy": "bump"
+    }
   ]
 }
