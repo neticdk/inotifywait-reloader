@@ -5,16 +5,6 @@
   ],
   "customManagers": [
     {
-      "description": "Tool versions in workflow environment variables",
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
-      ],
-      "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+\\w+: (?<currentValue>\\S+)"
-      ]
-    },
-    {
       "description": "Base image of the ko build in the GoReleaser configuration",
       "customType": "regex",
       "managerFilePatterns": [

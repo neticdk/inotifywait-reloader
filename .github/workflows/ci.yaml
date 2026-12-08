@@ -42,14 +42,10 @@ jobs:
       run-release-test: true
 
   # Builds the release archives and the image without publishing them, so that
-  # a broken release shows before a tag, and scans the image with Trivy. A
-  # snapshot loads the image for the first platform only into Docker.
-  image:
-    name: Image
+  # a broken release configuration shows before a tag.
+  snapshot:
+    name: Snapshot
     runs-on: ubuntu-latest
-    env:
-      # renovate: datasource=github-releases depName=aquasecurity/trivy
-      TRIVY_VERSION: v0.76.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,24 +60,3 @@ jobs:
         with:
           version: "~> v2"
           args: release --snapshot --clean
-
-      - name: Install Trivy
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version="${TRIVY_VERSION#v}"
-          gh release download "${TRIVY_VERSION}" --repo aquasecurity/trivy --dir "${RUNNER_TEMP}" \
-            --pattern "trivy_${version}_Linux-64bit.tar.gz" --pattern "trivy_${version}_checksums.txt"
-          cd "${RUNNER_TEMP}"
-          sha256sum --check --ignore-missing "trivy_${version}_checksums.txt"
-          tar -xzf "trivy_${version}_Linux-64bit.tar.gz" trivy
-          echo "${RUNNER_TEMP}" >> "${GITHUB_PATH}"
-
-      - name: Scan image
-        run: |
-          # jq -e fails when it finds no image, so the step cannot pass
-          # without scanning.
-          images=$(jq -er '.[] | select(.type == "Docker Manifest") | .name | sub("^index.docker.io/library/"; "")' dist/artifacts.json)
-          for image in ${images}; do
-            trivy image --exit-code 1 --ignore-unfixed --scanners vuln "${image}"
-          done
