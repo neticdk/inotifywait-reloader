@@ -1,0 +1,105 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+version: 2
+
+builds:
+  - env:
+      - CGO_ENABLED=0
+    # The reloader relies on inotify and /proc, which only Linux has.
+    goos:
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  - name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: sha256sums.txt
+
+# ko builds the image from the Go source and puts the binary on the base image
+kos:
+  - main: .
+    repositories:
+      - ghcr.io/neticdk/inotifywait-reloader
+    base_image: gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
+    # A SIGHUP reload works only when the reloader runs as the same user as
+    # the service, and many services run as nobody.
+    user: "65534:65534"
+    tags:
+      - "{{ .Tag }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    bare: true
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    sbom: spdx
+    labels:
+      org.opencontainers.image.title: inotifywait-reloader
+      org.opencontainers.image.description: Reloads a service when the files it reads change
+      org.opencontainers.image.source: https://github.com/neticdk/inotifywait-reloader
+      org.opencontainers.image.licenses: MIT
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      # The commit time, not the build time, so that building a tag again
+      # gives the same image digest and does not move its tags.
+      org.opencontainers.image.created: "{{ .CommitDate }}"
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+git:
+  # Compare a release and a release candidate with the previous release, not
+  # with a release candidate. Otherwise the changelog of a release tagged after
+  # an rc lists only the release PR.
+  ignore_tags:
+    - "*-rc*"
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - '^(chore|ci|docs|test)(\(.*\))?!?:'
+      - "^Merge pull request"
+      - "^Merge branch"
+  groups:
+    - title: Features
+      regexp: '^feat(\(.+\))?!?:.+$'
+      order: 0
+    # Any scope except deps, which Renovate uses for dependency updates.
+    - title: Fixes
+      regexp: '^fix(\((?:[^d)]|d[^e)]|de[^p)]|dep[^s)]|deps[^)])[^)]*\))?!?:.+$'
+      order: 1
+    - title: Dependencies
+      regexp: '^\w+\(deps\)!?:.+$'
+      order: 2
+    - title: Other
+      order: 999
+
+release:
+  # Tags with a suffix, such as v0.2.0-rc.1, are published as prereleases.
+  prerelease: auto
+  # Write the notes below even when the release already exists, for example
+  # because it was created in the GitHub UI. This also replaces any manual
+  # edits when the CD workflow runs again for a tag.
+  mode: replace
+  # Replace the files of an existing release, so that running the CD workflow
+  # again for a tag completes and attests what it uploads.
+  replace_existing_artifacts: true
+  # Hand-written notes go above the generated changelog. A release candidate
+  # uses the notes collected so far, and a release uses the notes for its tag.
+  # readFile returns nothing when the file is missing. See RELEASING.md.
+  header: >-
+    {{- if .Prerelease }}{{ readFile "release-notes/.unreleased.md" }}{{ else }}{{ readFile (printf "release-notes/%s.md" .Tag) }}{{ end -}}
